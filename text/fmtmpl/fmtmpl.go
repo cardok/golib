@@ -55,12 +55,9 @@ func (t *Template) Execute(data any) (string, error) {
 }
 
 func Execute(data any, content string, funcs ...template.FuncMap) (string, error) {
-	tmpl, e := New("", content)
+	tmpl, e := New("", content, funcs...)
 	if e != nil {
 		return "", e
-	}
-	for _, fm := range funcs {
-		tmpl.Template = tmpl.Funcs(fm)
 	}
 	return tmpl.Execute(data)
 }

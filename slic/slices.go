@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"iter"
 	"slices"
+	"strings"
 
 	"github.com/cardok/golib/gens"
 )
+
+func FirstNonEmpty[T comparable](s ...T) T { return FirstNonZero(s...) }
 
 var ErrNotFound = errors.New("not found")
 var ErrOutOfRange = errors.New("index out of range")
@@ -166,32 +169,9 @@ func (s E[T]) FirstNonEmpty() T {
 	return zero
 }
 
-// MoveDelta shifts the first occurrence of element 'e' by 'delta' places within 'items'
-func MoveDelta[T comparable](e T, delta int, items ...T) []T {
-	idx := slices.Index(items, e)
-	newIdx := max(0, min(idx+delta, len(items)-1))
-
-	if delta == 0 || idx == -1 || idx == newIdx {
-		return items
-	}
-
-	item := items[idx]
-	items = slices.Delete(items, idx, idx+1)
-	return slices.Insert(items, newIdx, item)
-}
-
-// MoveDelta shifts the first occurrence of element 'e' by 'delta' places within 'items'
-func MoveDeltaFunc[T comparable](compare func(T) bool, delta int, items ...T) []T {
-	idx := slices.IndexFunc(items, compare)
-	newIdx := max(0, min(idx+delta, len(items)-1))
-
-	if delta == 0 || idx == -1 || idx == newIdx {
-		return items
-	}
-
-	item := items[idx]
-	items = slices.Delete(items, idx, idx+1)
-	return slices.Insert(items, newIdx, item)
+// Find returns the first item to match the test, if any.
+func (s E[T]) Find(test func(T) bool) T {
+	return Find(test, s...)
 }
 
 //
@@ -348,6 +328,17 @@ func FirstNonZero[T comparable](s ...T) T {
 	return zero
 }
 
+// Find returns the first item to match the test, if any.
+func Find[T any](test func(T) bool, s ...T) T {
+	for _, ai := range s {
+		if test(ai) {
+			return ai
+		}
+	}
+	var zero T
+	return zero
+}
+
 // Get gets an element in the slice at index.
 // If index is negative, its position is relative to the end of list (len+idx)
 // Defaults to zero value if out of range.
@@ -458,4 +449,60 @@ func Sum[T gens.Numeric](slice []T) T {
 		total += val
 	}
 	return total
+}
+
+//
+//--------------------------------------------------------------[ MOVE DELTA ]--
+
+// MoveDelta shifts the first occurrence of element 'e' by 'delta' places within 'items'
+func MoveDelta[T comparable](e T, delta int, items ...T) []T {
+	idx := slices.Index(items, e)
+	newIdx := max(0, min(idx+delta, len(items)-1))
+
+	if delta == 0 || idx == -1 || idx == newIdx {
+		return items
+	}
+
+	item := items[idx]
+	items = slices.Delete(items, idx, idx+1)
+	return slices.Insert(items, newIdx, item)
+}
+
+// MoveDelta shifts the first occurrence of element 'e' by 'delta' places within 'items'
+func MoveDeltaFunc[T comparable](compare func(T) bool, delta int, items ...T) []T {
+	idx := slices.IndexFunc(items, compare)
+	newIdx := max(0, min(idx+delta, len(items)-1))
+
+	if delta == 0 || idx == -1 || idx == newIdx {
+		return items
+	}
+
+	item := items[idx]
+	items = slices.Delete(items, idx, idx+1)
+	return slices.Insert(items, newIdx, item)
+}
+
+//-----------------------------------------------------------------[ FILTERS ]--
+
+// FilterPrefix matches one of the prefix strings with the func result.
+func FilterPrefix[T any](call func(T) string, list ...string) func(T) bool {
+	return func(t T) bool {
+		for _, prefix := range list {
+			if strings.HasPrefix(call(t), prefix) {
+				return false
+			}
+		}
+		return true
+	}
+}
+
+// FilterValueFunc matches a value with the func result.
+func FilterValueFunc[T any, V comparable](call func(T) V, toMatch V) func(T) bool {
+	return func(t T) bool {
+		v := call(t)
+		if v == toMatch {
+			return true
+		}
+		return false
+	}
 }

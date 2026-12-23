@@ -2,8 +2,6 @@
 
 # confini
 
-coverage: 52.7% of statements
-
 ```go
 import "github.com/cardok/golib/confini"
 ```
@@ -12,7 +10,7 @@ Package confini provides INI configuration parsing, reflection\-based struct map
 
 It is designed to handle both simple configuration files and complex application configurations, allowing multiple structs to share INI groups and custom field parsing and mapping strategies.
 
-### Struct Unmarshaling and Mapping
+\#\# Struct Unmarshaling and Mapping
 
 [Conf.Unmarshal](<#Conf.Unmarshal>) loads INI data into a two\-level struct hierarchy:
 
@@ -29,7 +27,7 @@ Field matching is controlled by a [FieldMatching](<#FieldMatching>) strategy:
 
 Use \`conf:"\-"\` to exclude a field from matching.
 
-### Supported Types
+\#\# Supported Types
 
 The [Allowed](<#Allowed>) type constraint defines the types supported by generic value access and standard field unmarshaling.
 
@@ -45,7 +43,7 @@ Slice values use semicolons \(;\) as separators, following the GTK keyfile conve
 
 String and \[\]byte fields support a \`default:"VALUE"\` tag, which provides a fallback value when the corresponding INI key is empty.
 
-### Custom Field Unmarshaling
+\#\# Custom Field Unmarshaling
 
 Custom field parsing can be hooked through [Conf.SetUnmarshalFieldFunc](<#Conf.SetUnmarshalFieldFunc>).
 
@@ -60,7 +58,7 @@ Returning true indicates that the field has been handled. Returning false allows
 
 This mechanism can also override standard parsing for otherwise supported types.
 
-### Group Operations
+\#\# Group Operations
 
 Individual INI groups can be accessed directly using:
 
@@ -69,7 +67,7 @@ Individual INI groups can be accessed directly using:
 
 These operations use a [FieldMatching](<#FieldMatching>) strategy, just like the main unmarshaling and marshaling operations.
 
-### Direct Key Access and Iteration
+\#\# Direct Key Access and Iteration
 
 [ConfReader](<#ConfReader>) and [ConfUpdater](<#ConfUpdater>) provide interfaces for reading and modifying configuration data.
 
@@ -88,7 +86,7 @@ Traversal:
 
 [ConfKeyer](<#ConfKeyer>) provides access to key names, values and comments.
 
-### Comments and Metadata
+\#\# Comments and Metadata
 
 Configuration keys can carry associated comments and metadata.
 
@@ -96,7 +94,7 @@ The supported INI format preserves key comments as displayed labels, including o
 
 [ConfKeyer](<#ConfKeyer>) exposes comment access and modification through ConfKeyer.Comment and ConfKeyer.SetComment.
 
-### Semantic Versioning
+\#\# Semantic Versioning
 
 Configuration files support a semantic version header formatted as:
 
@@ -114,7 +112,7 @@ Upgrade levels are represented by:
 - [UpgradeMinor](<#UpgradeNone>): Increments the minor component and resets micro.
 - [UpgradeMajor](<#UpgradeNone>): Increments the major component and resets minor and micro.
 
-### Configuration Migration
+\#\# Configuration Migration
 
 Configuration migration transfers existing values from an older configuration into a new template.
 
@@ -132,7 +130,7 @@ Configuration migration transfers existing values from an older configuration in
 
 A backup is recommended before performing an upgrade.
 
-### File Storage and Lifecycle
+\#\# File Storage and Lifecycle
 
 Configuration data can be created from several source types through New:
 
@@ -153,7 +151,7 @@ File operations include:
 
 File creation accepts directory permissions, allowing configuration directories to be created with restricted access when needed.
 
-### Error Handling
+\#\# Error Handling
 
 Non\-fatal unmarshaling, type conversion and reflection errors are accumulated in Conf.Errors.
 
@@ -161,13 +159,13 @@ Unmarshaling can continue after individual field errors, allowing multiple probl
 
 File operations return errors directly and stop when an operation fails.
 
-### Interfaces
+\#\# Interfaces
 
 [ConfReader](<#ConfReader>) exposes read\-only configuration operations.
 
 [ConfUpdater](<#ConfUpdater>) embeds [ConfReader](<#ConfReader>) and adds write operations, allowing functions to accept the minimum required configuration interface.
 
-### Struct example.
+\#\# Struct example.
 
 ```
 type Config struct {
@@ -186,7 +184,24 @@ type DB struct {
 }
 ```
 
-### Implementation Notes
+\#\# HANDLER
+
+[Handler](<#Handler>) provides a reusable INI configuration loader and saver for application settings.
+
+[Configer](<#Configer>) defines the configuration interface required by Handler. It provides access to the logger and configuration file path.
+
+[Handler.Init](<#Handler.Init>) creates the configuration file when missing, upgrades it when necessary, and initializes the handler. Its boolean return indicates whether loading is needed.
+
+[Handler.Load](<#Handler.Load>) loads the configuration into the supplied object using the requested [FieldMatching](<#FieldMatching>) strategy. It restores the handler state after unmarshalling.
+
+\#\# Collection & DB Persistence \(LoadSlice / SaveSlice\)
+
+[LoadSlice](<#LoadSlice>) and [SaveSlice](<#SaveSlice>) treat an INI file as a lightweight record store, where each section header represents a unique record key/title and section key\-value pairs map to struct fields.
+
+- LoadSlice\[T\]\(path, matcher, toGroup\) unmarshals all sections into a slice of \*T, invoking toGroup\(\*T, groupName\) to bind the section header to each instance.
+- SaveSlice\[T\]\(path, matcher, toTitle, items...\) serializes a collection of T items into INI sections, calling toTitle\(item\) to extract each section header.
+
+\#\# Implementation Notes
 
 The underlying INI parser collects global comments and associates them with the first group found.
 
@@ -198,14 +213,19 @@ File operations can optionally use mutex\-based synchronization to serialize acc
 
 Some behaviors and compatibility features originate from the Cairo\-Dock configuration system and are retained for application configuration migration and metadata handling.
 
-### LATER:
+\#\# TODO
 
-- default tag on all types.
-- iter.Seq2 group:key.
-- reintegrate Duration type as int seconds for tickers \(and Template?\)
-- Allowed \+= \~float32 \~\[\]float32 \[\]uint
-- Option for the main struct to be renewed on every call to ensure it contains only new data from the source, so other fields, if any, are to be saved/reapplied on each Unmarshal call.
-- remove constraint: "Nested structs must be structs, not pointers." and more depth parsing, to be more flexible
+\- fix [MatchField](<#MatchField>) ignoring '\-' tag. \- change tag to confini? with option similar to pagse to change. \- fix special output format, or warn about. Add options to restore dock format \(or just auto on versioned is fine?\) maybe just a separator line only when there is an associated comment. \- update custom go\-ini lib. Try to merge options in core.
+
+\- default tag on all types. \- iter.Seq2 group:key. \- reintegrate Duration type as int seconds for tickers \(and Template?\) \- Allowed \+= \~float32 \~\[\]float32 \~\[\]uint \- Option for the main struct to be renewed on every call to ensure it contains only new data from the source, so other fields, if any, are to be saved/reapplied on each Unmarshal call. \- remove constraint: "Nested structs must be structs, not pointers." and more depth parsing, to be more flexible
+
+\#\#\# LATER:
+
+\*\*JSON Key Encoding \(\`confjson\` Tag ?\)\*\*
+
+Complex struct fields \(such as maps, nested structs, or arbitrary slices\) can be transparently serialized as JSON strings within INI key values by specifying the \`confjson:"KEY\_NAME"\` struct tag.
+
+Alternative : auto \(de\)compress all slice/map/struct at key level.
 
 <details><summary>Example</summary>
 <p>
@@ -402,9 +422,14 @@ Custom    42
 - [func CreateFile\(dest string, data \[\]byte, dirMode fs.FileMode\) error](<#CreateFile>)
 - [func CreateOrUpgradeFile\(filePath string, defData \[\]byte, dirMode fs.FileMode\) error](<#CreateOrUpgradeFile>)
 - [func GetFromFile\(filePath string, calls ...func\(ConfReader\) error\) error](<#GetFromFile>)
+- [func LoadOne\[T any\]\(path string, matcher FieldMatching, toGroup func\(\*T, string\)\) \(\*T, error\)](<#LoadOne>)
+- [func LoadSlice\[T any\]\(path string, matcher FieldMatching, toGroup func\(\*T, string\)\) \(\[\]\*T, error\)](<#LoadSlice>)
 - [func MatchField\(struc reflect.StructField\) string](<#MatchField>)
 - [func MatchTag\(struc reflect.StructField\) string](<#MatchTag>)
 - [func MatchTagOrField\(struc reflect.StructField\) string](<#MatchTagOrField>)
+- [func SaveOne\[T any\]\(path string, matcher FieldMatching, sectionTitle string, item \*T\) error](<#SaveOne>)
+- [func SaveSeq2\(path string, matcher FieldMatching, seq iter.Seq2\[string, any\]\) error](<#SaveSeq2>)
+- [func SaveSlice\[T any\]\(path string, matcher FieldMatching, toTitle func\(\*T\) string, list ...\*T\) error](<#SaveSlice>)
 - [func SetToFile\(filePath string, call func\(ConfUpdater\) error\) error](<#SetToFile>)
 - [func UpdateFileKey\(filePath, group, key string, value any\) error](<#UpdateFileKey>)
 - [func UpgradeFile\(filePath string, configData, defData io.Reader\) error](<#UpgradeFile>)
@@ -444,8 +469,19 @@ Custom    42
   - [func NewConfKeyer\(key \*ini.Key, val valuer.Valuer\) ConfKeyer](<#NewConfKeyer>)
 - [type ConfReader](<#ConfReader>)
 - [type ConfUpdater](<#ConfUpdater>)
+- [type Configer](<#Configer>)
 - [type FieldMatching](<#FieldMatching>)
+- [type Handler](<#Handler>)
+  - [func NewHandler\[T Configer\]\(dispName, file string\) \*Handler\[T\]](<#NewHandler>)
+  - [func \(cs Handler\[T\]\) DispName\(\) string](<#Handler[T].DispName>)
+  - [func \(cs Handler\[T\]\) File\(\) string](<#Handler[T].File>)
+  - [func \(h \*Handler\[T\]\) Init\(dispName, file string, defData \[\]byte, dirMode fs.FileMode\) \(bool, error\)](<#Handler[T].Init>)
+  - [func \(cs \*Handler\[T\]\) Load\(obj \*T, fieldKey FieldMatching\) error](<#Handler[T].Load>)
 - [type Keyer](<#Keyer>)
+- [type SliceMutex](<#SliceMutex>)
+  - [func NewSliceMutex\(\) \*SliceMutex](<#NewSliceMutex>)
+  - [func \(d \*SliceMutex\) LoadFile\[T interface\{ Type\(\) string \}\]\(file string, toGroup func\(\*T, string\)\) \(\[\]\*T, error\)](<#SliceMutex.LoadFile>)
+  - [func \(d \*SliceMutex\) SaveFile\[T interface\{ Type\(\) string \}\]\(file string, fromGroup func\(\*T\) string, list ...\*T\) error](<#SliceMutex.SaveFile>)
 - [type Source](<#Source>)
 - [type UpgradeType](<#UpgradeType>)
   - [func \(u UpgradeType\) String\(\) string](<#UpgradeType.String>)
@@ -462,6 +498,7 @@ Custom    42
 var (
     ErrBadFormat       = errors.New("bad format")
     ErrBadType         = errors.New("bad type")
+    ErrNoData          = errors.New("missing data")
     ErrTypeUnknown     = errors.New("type unknown")
     ErrVersionNotFound = errors.New("version not found")
     FmtBadType         = "%w: %T is not assignable to %T"
@@ -477,7 +514,7 @@ var (
 ```
 
 <a name="Cast"></a>
-## func Cast
+## func [Cast](<https://github.com/cardok/golib/blob/main/confini/confini.go#L1046>)
 
 ```go
 func Cast[T Allowed](k *ini.Key) (T, error)
@@ -486,7 +523,7 @@ func Cast[T Allowed](k *ini.Key) (T, error)
 
 
 <a name="CreateFile"></a>
-## func CreateFile
+## func [CreateFile](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L168>)
 
 ```go
 func CreateFile(dest string, data []byte, dirMode fs.FileMode) error
@@ -495,7 +532,7 @@ func CreateFile(dest string, data []byte, dirMode fs.FileMode) error
 CreateFile creates a config file from a memory template. Can create dir as private as it could contain passwords.
 
 <a name="CreateOrUpgradeFile"></a>
-## func CreateOrUpgradeFile
+## func [CreateOrUpgradeFile](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L154>)
 
 ```go
 func CreateOrUpgradeFile(filePath string, defData []byte, dirMode fs.FileMode) error
@@ -504,7 +541,7 @@ func CreateOrUpgradeFile(filePath string, defData []byte, dirMode fs.FileMode) e
 CreateOrUpgradeFile ensures there's an up to date config file to read. Better make a backup before.
 
 <a name="GetFromFile"></a>
-## func GetFromFile
+## func [GetFromFile](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L131>)
 
 ```go
 func GetFromFile(filePath string, calls ...func(ConfReader) error) error
@@ -512,8 +549,26 @@ func GetFromFile(filePath string, calls ...func(ConfReader) error) error
 
 GetFromFile gets a conf updater in read only. Stops and returns on first call error.
 
+<a name="LoadOne"></a>
+## func [LoadOne](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L81>)
+
+```go
+func LoadOne[T any](path string, matcher FieldMatching, toGroup func(*T, string)) (*T, error)
+```
+
+LoadOne reads an INI file where a section represents an instance of struct T. The toGroup callback assigns the INI section header \(group name\) to the unmarshaled struct.
+
+<a name="LoadSlice"></a>
+## func [LoadSlice](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L99>)
+
+```go
+func LoadSlice[T any](path string, matcher FieldMatching, toGroup func(*T, string)) ([]*T, error)
+```
+
+LoadSlice reads an INI file where every section represents an instance of struct T. The toGroup callback assigns the INI section header \(group name\) to the unmarshaled struct.
+
 <a name="MatchField"></a>
-## func MatchField
+## func [MatchField](<https://github.com/cardok/golib/blob/main/confini/confini.go#L367>)
 
 ```go
 func MatchField(struc reflect.StructField) string
@@ -522,7 +577,7 @@ func MatchField(struc reflect.StructField) string
 MatchField is a [FieldMatching](<#FieldMatching>) test that matches by field name.
 
 <a name="MatchTag"></a>
-## func MatchTag
+## func [MatchTag](<https://github.com/cardok/golib/blob/main/confini/confini.go#L372>)
 
 ```go
 func MatchTag(struc reflect.StructField) string
@@ -531,7 +586,7 @@ func MatchTag(struc reflect.StructField) string
 MatchTag is a [FieldMatching](<#FieldMatching>) test that matches by struct tag if defined.
 
 <a name="MatchTagOrField"></a>
-## func MatchTagOrField
+## func [MatchTagOrField](<https://github.com/cardok/golib/blob/main/confini/confini.go#L378>)
 
 ```go
 func MatchTagOrField(struc reflect.StructField) string
@@ -539,8 +594,50 @@ func MatchTagOrField(struc reflect.StructField) string
 
 MatchTagOrField is a [FieldMatching](<#FieldMatching>) test that matches by struct tag if defined, otherwise use field name.
 
+<a name="SaveOne"></a>
+## func [SaveOne](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L93>)
+
+```go
+func SaveOne[T any](path string, matcher FieldMatching, sectionTitle string, item *T) error
+```
+
+SaveOne writes a single item to an INI file under a dedicated section title.
+
+<a name="SaveSeq2"></a>
+## func [SaveSeq2](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L172>)
+
+```go
+func SaveSeq2(path string, matcher FieldMatching, seq iter.Seq2[string, any]) error
+```
+
+SaveSeq2 writes INI sections in a deterministic order using a sequence iterator [iter.Seq2](<https://pkg.go.dev/iter/#Seq2>). Each iteration yields a section header \(group name\) and its associated struct \(item\).
+
+path := "to/file" matcher := confini.MatchTagOrField list := func\(yield func\(string, any\) bool\) \{ // iter.Seq2\[string, any\]
+
+```
+if !yield("One", struct{ One int }{One: 1}) {
+		return
+	}
+	if !yield("Two", struct{ Two string }{Two: "TWO"}) {
+		return
+	}
+	// ...
+}
+```
+
+err := confini.SaveSeq2\(path, matcher, list...\)
+
+<a name="SaveSlice"></a>
+## func [SaveSlice](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L123>)
+
+```go
+func SaveSlice[T any](path string, matcher FieldMatching, toTitle func(*T) string, list ...*T) error
+```
+
+SaveSlice writes a collection of T items to an INI file, where each item becomes a section. The toTitle callback extracts the section header \(group name\) for each item.
+
 <a name="SetToFile"></a>
-## func SetToFile
+## func [SetToFile](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L116>)
 
 ```go
 func SetToFile(filePath string, call func(ConfUpdater) error) error
@@ -549,7 +646,7 @@ func SetToFile(filePath string, call func(ConfUpdater) error) error
 SetToFile gets a conf updater in read/write mode. Saves if no error is returned.
 
 <a name="UpdateFileKey"></a>
-## func UpdateFileKey
+## func [UpdateFileKey](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L146>)
 
 ```go
 func UpdateFileKey(filePath, group, key string, value any) error
@@ -558,7 +655,7 @@ func UpdateFileKey(filePath, group, key string, value any) error
 UpdateFileKey udates one key in a configuration file.
 
 <a name="UpgradeFile"></a>
-## func UpgradeFile
+## func [UpgradeFile](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L223>)
 
 ```go
 func UpgradeFile(filePath string, configData, defData io.Reader) error
@@ -567,7 +664,7 @@ func UpgradeFile(filePath string, configData, defData io.Reader) error
 UpgradeFile reads and transfer values to a new config file. Better make a backup before.
 
 <a name="Value"></a>
-## func Value
+## func [Value](<https://github.com/cardok/golib/blob/main/confini/confini.go#L1037>)
 
 ```go
 func Value[T Allowed](c Keyer, group, key string) (T, error)
@@ -576,7 +673,7 @@ func Value[T Allowed](c Keyer, group, key string) (T, error)
 
 
 <a name="Allowed"></a>
-## type Allowed
+## type [Allowed](<https://github.com/cardok/golib/blob/main/confini/confini.go#L317-L320>)
 
 Allowed defines types usable with the config parser.
 
@@ -587,7 +684,7 @@ type Allowed interface {
 ```
 
 <a name="Conf"></a>
-## type Conf
+## type [Conf](<https://github.com/cardok/golib/blob/main/confini/confini.go#L401-L411>)
 
 Conf file unmarshall. Parsing errors will be stacked in the Errors field.
 
@@ -601,7 +698,7 @@ type Conf struct {
 ```
 
 <a name="FileUpgrader"></a>
-### func FileUpgrader
+### func [FileUpgrader](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L186>)
 
 ```go
 func FileUpgrader(configData, defData io.Reader) (*Conf, error)
@@ -610,7 +707,7 @@ func FileUpgrader(configData, defData io.Reader) (*Conf, error)
 FileUpgrader reads and transfer values to a new config file. Can return no conf and no error if upgrade is not needed.
 
 <a name="Load"></a>
-### func Load
+### func [Load](<https://github.com/cardok/golib/blob/main/confini/confini.go#L429>)
 
 ```go
 func Load(sources ...any) (*Conf, error)
@@ -619,7 +716,7 @@ func Load(sources ...any) (*Conf, error)
 Load loads data from sources of type: string, \[\]byte, [io.ReadCloser](<https://pkg.go.dev/io/#ReadCloser>), [io.Reader](<https://pkg.go.dev/io/#Reader>)
 
 <a name="LoadParseFile"></a>
-### func LoadParseFile
+### func [LoadParseFile](<https://github.com/cardok/golib/blob/main/confini/confini.go#L439>)
 
 ```go
 func LoadParseFile(data any, filePath string, defData []byte, dirMode fs.FileMode, fieldKey FieldMatching) (*Conf, error)
@@ -628,7 +725,7 @@ func LoadParseFile(data any, filePath string, defData []byte, dirMode fs.FileMod
 LoadParseFile loads a config file and parse data. Will create or upgrade if needed.
 
 <a name="New"></a>
-### func New
+### func [New](<https://github.com/cardok/golib/blob/main/confini/confini.go#L414>)
 
 ```go
 func New() *Conf
@@ -637,7 +734,7 @@ func New() *Conf
 New creates a new empty Config parser.
 
 <a name="OpenFile"></a>
-### func OpenFile
+### func [OpenFile](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L16>)
 
 ```go
 func OpenFile(filePath string) (*Conf, error)
@@ -646,7 +743,7 @@ func OpenFile(filePath string) (*Conf, error)
 OpenFile load data for the given full path to config file.
 
 <a name="Conf.Bytes"></a>
-### func \(\*Conf\) Bytes
+### func \(\*Conf\) [Bytes](<https://github.com/cardok/golib/blob/main/confini/confini.go#L514>)
 
 ```go
 func (c *Conf) Bytes() ([]byte, error)
@@ -655,7 +752,7 @@ func (c *Conf) Bytes() ([]byte, error)
 
 
 <a name="Conf.FilePath"></a>
-### func \(\*Conf\) FilePath
+### func \(\*Conf\) [FilePath](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L42>)
 
 ```go
 func (c *Conf) FilePath() string
@@ -664,7 +761,7 @@ func (c *Conf) FilePath() string
 FilePath returns the path to the config file.
 
 <a name="Conf.Get"></a>
-### func \(\*Conf\) Get
+### func \(\*Conf\) [Get](<https://github.com/cardok/golib/blob/main/confini/confini.go#L1013>)
 
 ```go
 func (c *Conf) Get(group, key string, v any) error
@@ -673,7 +770,7 @@ func (c *Conf) Get(group, key string, v any) error
 Get returns the value for the given group/key combo.
 
 <a name="Conf.GroupNames"></a>
-### func \(\*Conf\) GroupNames
+### func \(\*Conf\) [GroupNames](<https://github.com/cardok/golib/blob/main/confini/confini.go#L479>)
 
 ```go
 func (c *Conf) GroupNames() []string
@@ -682,7 +779,7 @@ func (c *Conf) GroupNames() []string
 GroupNames returns list of group names.
 
 <a name="Conf.Key"></a>
-### func \(\*Conf\) Key
+### func \(\*Conf\) [Key](<https://github.com/cardok/golib/blob/main/confini/confini.go#L494>)
 
 ```go
 func (c *Conf) Key(group, key string) (ConfKeyer, error)
@@ -691,7 +788,7 @@ func (c *Conf) Key(group, key string) (ConfKeyer, error)
 
 
 <a name="Conf.Load"></a>
-### func \(\*Conf\) Load
+### func \(\*Conf\) [Load](<https://github.com/cardok/golib/blob/main/confini/confini.go#L453>)
 
 ```go
 func (c *Conf) Load(sources ...any) error
@@ -700,7 +797,7 @@ func (c *Conf) Load(sources ...any) error
 Load loads data from sources of type: string, \[\]byte, [io.ReadCloser](<https://pkg.go.dev/io/#ReadCloser>), [io.Reader](<https://pkg.go.dev/io/#Reader>).
 
 <a name="Conf.MarshalGroup"></a>
-### func \(\*Conf\) MarshalGroup
+### func \(\*Conf\) [MarshalGroup](<https://github.com/cardok/golib/blob/main/confini/confini.go#L743>)
 
 ```go
 func (c *Conf) MarshalGroup(group string, v any, fieldKey FieldMatching) error
@@ -777,7 +874,7 @@ Byte=byt
 </details>
 
 <a name="Conf.OpenFile"></a>
-### func \(\*Conf\) OpenFile
+### func \(\*Conf\) [OpenFile](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L26>)
 
 ```go
 func (c *Conf) OpenFile(filePath string) error
@@ -786,7 +883,7 @@ func (c *Conf) OpenFile(filePath string) error
 OpenFile load data for the given full path to config file.
 
 <a name="Conf.Range"></a>
-### func \(\*Conf\) Range
+### func \(\*Conf\) [Range](<https://github.com/cardok/golib/blob/main/confini/confini.go#L484>)
 
 ```go
 func (c *Conf) Range(call func(group string, keys []ConfKeyer))
@@ -823,7 +920,7 @@ Options   IntLike   7
 </details>
 
 <a name="Conf.Save"></a>
-### func \(\*Conf\) Save
+### func \(\*Conf\) [Save](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L63>)
 
 ```go
 func (c *Conf) Save() error
@@ -832,7 +929,7 @@ func (c *Conf) Save() error
 
 
 <a name="Conf.SaveTo"></a>
-### func \(\*Conf\) SaveTo
+### func \(\*Conf\) [SaveTo](<https://github.com/cardok/golib/blob/main/confini/confini.go#L563>)
 
 ```go
 func (c *Conf) SaveTo(filePath string, fileMode ...os.FileMode) error
@@ -841,7 +938,7 @@ func (c *Conf) SaveTo(filePath string, fileMode ...os.FileMode) error
 SaveTo saves the data to the given dest. Optional fileMode defaults to \[files.FileMode\].
 
 <a name="Conf.Set"></a>
-### func \(\*Conf\) Set
+### func \(\*Conf\) [Set](<https://github.com/cardok/golib/blob/main/confini/confini.go#L766>)
 
 ```go
 func (c *Conf) Set(group, key string, uncast any) error
@@ -850,7 +947,7 @@ func (c *Conf) Set(group, key string, uncast any) error
 Set assigns the value for the group/key reference.
 
 <a name="Conf.SetFilePath"></a>
-### func \(\*Conf\) SetFilePath
+### func \(\*Conf\) [SetFilePath](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L46>)
 
 ```go
 func (c *Conf) SetFilePath(filePath string) error
@@ -859,7 +956,7 @@ func (c *Conf) SetFilePath(filePath string) error
 SetFilePath sets the location of the file on disk. Ensures the file exists and get the file access rights to preserve them.
 
 <a name="Conf.SetUnmarshalFieldFunc"></a>
-### func \(\*Conf\) SetUnmarshalFieldFunc
+### func \(\*Conf\) [SetUnmarshalFieldFunc](<https://github.com/cardok/golib/blob/main/confini/confini.go#L581>)
 
 ```go
 func (c *Conf) SetUnmarshalFieldFunc(f func(elem reflect.Value, ck *ini.Key, group, key string, tag reflect.StructTag) bool)
@@ -868,7 +965,7 @@ func (c *Conf) SetUnmarshalFieldFunc(f func(elem reflect.Value, ck *ini.Key, gro
 SetUnmarshalFieldFunc sets a custom field parser that runs first. Return true when the field has been handled. Return false to continue with standard field parsing. See fieldFromConfBasic for an example.
 
 <a name="Conf.TestErr"></a>
-### func \(\*Conf\) TestErr
+### func \(\*Conf\) [TestErr](<https://github.com/cardok/golib/blob/main/confini/confini.go#L469>)
 
 ```go
 func (c *Conf) TestErr(e error, group, key, msg string, args ...any) bool
@@ -877,7 +974,7 @@ func (c *Conf) TestErr(e error, group, key, msg string, args ...any) bool
 TestErr adds the error to the list if it's not nil.
 
 <a name="Conf.Unmarshal"></a>
-### func \(\*Conf\) Unmarshal
+### func \(\*Conf\) [Unmarshal](<https://github.com/cardok/golib/blob/main/confini/confini.go#L588>)
 
 ```go
 func (c *Conf) Unmarshal(v any, fieldKey FieldMatching) []error
@@ -886,7 +983,7 @@ func (c *Conf) Unmarshal(v any, fieldKey FieldMatching) []error
 Unmarshal fills a struct of struct with data from config. The First level is config group, matched by the key group. Second level is data fields, matched by the supplied [FieldMatching](<#FieldMatching>) func.
 
 <a name="Conf.UnmarshalField"></a>
-### func \(\*Conf\) UnmarshalField
+### func \(\*Conf\) [UnmarshalField](<https://github.com/cardok/golib/blob/main/confini/confini.go#L629>)
 
 ```go
 func (c *Conf) UnmarshalField(group, key string, elem reflect.Value, tag reflect.StructTag)
@@ -895,7 +992,7 @@ func (c *Conf) UnmarshalField(group, key string, elem reflect.Value, tag reflect
 UnmarshalField.parse a single field to fill the ptr to struct provided.
 
 <a name="Conf.UnmarshalGroup"></a>
-### func \(\*Conf\) UnmarshalGroup
+### func \(\*Conf\) [UnmarshalGroup](<https://github.com/cardok/golib/blob/main/confini/confini.go#L613>)
 
 ```go
 func (c *Conf) UnmarshalGroup(group string, v any, fieldKey FieldMatching) []error
@@ -946,7 +1043,7 @@ Byte      byt
 </details>
 
 <a name="Conf.UnmarshalGroupValues"></a>
-### func \(\*Conf\) UnmarshalGroupValues
+### func \(\*Conf\) [UnmarshalGroupValues](<https://github.com/cardok/golib/blob/main/confini/confini.go#L620>)
 
 ```go
 func (c *Conf) UnmarshalGroupValues(conf reflect.Value, group string, fieldKey FieldMatching)
@@ -955,7 +1052,7 @@ func (c *Conf) UnmarshalGroupValues(conf reflect.Value, group string, fieldKey F
 see \[UnmarshalGroup\].
 
 <a name="Conf.Valuer"></a>
-### func \(\*Conf\) Valuer
+### func \(\*Conf\) [Valuer](<https://github.com/cardok/golib/blob/main/confini/confini.go#L1004>)
 
 ```go
 func (c *Conf) Valuer(group, key string) valuer.Valuer
@@ -964,7 +1061,7 @@ func (c *Conf) Valuer(group, key string) valuer.Valuer
 Valuer returns the valuer for the given group/key combo.
 
 <a name="Conf.Version"></a>
-### func \(\*Conf\) Version
+### func \(\*Conf\) [Version](<https://github.com/cardok/golib/blob/main/confini/confini.go#L845>)
 
 ```go
 func (c *Conf) Version() Version
@@ -973,7 +1070,7 @@ func (c *Conf) Version() Version
 Version returns the version. Use Version.IsSet to get the parsed state.
 
 <a name="Conf.VersionDetect"></a>
-### func \(\*Conf\) VersionDetect
+### func \(\*Conf\) [VersionDetect](<https://github.com/cardok/golib/blob/main/confini/confini.go#L849>)
 
 ```go
 func (c *Conf) VersionDetect()
@@ -982,7 +1079,7 @@ func (c *Conf) VersionDetect()
 
 
 <a name="Conf.WithKey"></a>
-### func \(\*Conf\) WithKey
+### func \(\*Conf\) [WithKey](<https://github.com/cardok/golib/blob/main/confini/confini.go#L506>)
 
 ```go
 func (c *Conf) WithKey(group, key string, call func(ConfKeyer)) error
@@ -991,7 +1088,7 @@ func (c *Conf) WithKey(group, key string, call func(ConfKeyer)) error
 
 
 <a name="Conf.WriteTo"></a>
-### func \(\*Conf\) WriteTo
+### func \(\*Conf\) [WriteTo](<https://github.com/cardok/golib/blob/main/confini/confini.go#L521>)
 
 ```go
 func (c *Conf) WriteTo(w io.Writer) (int64, error)
@@ -1000,7 +1097,7 @@ func (c *Conf) WriteTo(w io.Writer) (int64, error)
 WriteTo implements [io.WriterTo](<https://pkg.go.dev/io/#WriterTo>)
 
 <a name="ConfKeyer"></a>
-## type ConfKeyer
+## type [ConfKeyer](<https://github.com/cardok/golib/blob/main/confini/confini.go#L348-L358>)
 
 ConfKeyer defines a config key interaction.
 
@@ -1019,7 +1116,7 @@ type ConfKeyer interface {
 ```
 
 <a name="NewConfKeyer"></a>
-### func NewConfKeyer
+### func [NewConfKeyer](<https://github.com/cardok/golib/blob/main/confini/confini.go#L990>)
 
 ```go
 func NewConfKeyer(key *ini.Key, val valuer.Valuer) ConfKeyer
@@ -1028,7 +1125,7 @@ func NewConfKeyer(key *ini.Key, val valuer.Valuer) ConfKeyer
 
 
 <a name="ConfReader"></a>
-## type ConfReader
+## type [ConfReader](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L75-L98>)
 
 ConfReader gets data from a config file.
 
@@ -1060,7 +1157,7 @@ type ConfReader interface {
 ```
 
 <a name="ConfUpdater"></a>
-## type ConfUpdater
+## type [ConfUpdater](<https://github.com/cardok/golib/blob/main/confini/conffile.go#L101-L109>)
 
 ConfUpdater updates data in a config file.
 
@@ -1076,8 +1173,19 @@ type ConfUpdater interface {
 }
 ```
 
+<a name="Configer"></a>
+## type [Configer](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L18-L20>)
+
+Configer defines the client interface for [Handler](<#Handler>).
+
+```go
+type Configer interface {
+    File() string
+}
+```
+
 <a name="FieldMatching"></a>
-## type FieldMatching
+## type [FieldMatching](<https://github.com/cardok/golib/blob/main/confini/confini.go#L364>)
 
 FieldMatching is method to match config key name and struct field.
 
@@ -1085,8 +1193,64 @@ FieldMatching is method to match config key name and struct field.
 type FieldMatching func(reflect.StructField) string
 ```
 
+<a name="Handler"></a>
+## type [Handler](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L23-L26>)
+
+Handler defines a simple ini config load/saver.
+
+```go
+type Handler[T Configer] struct {
+    // contains filtered or unexported fields
+}
+```
+
+<a name="NewHandler"></a>
+### func [NewHandler](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L47>)
+
+```go
+func NewHandler[T Configer](dispName, file string) *Handler[T]
+```
+
+NewHandler creates a self loading struct [Handler](<#Handler>). Self [Handler.Init](<#Handler.Init>) should be preferred as a loading method to init files. Use [NewHandler](<#NewHandler>) only for concatenated config parts.
+
+<a name="Handler[T].DispName"></a>
+### func \(Handler\[T\]\) [DispName](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L73>)
+
+```go
+func (cs Handler[T]) DispName() string
+```
+
+DispName returns the log prefix to use.
+
+<a name="Handler[T].File"></a>
+### func \(Handler\[T\]\) [File](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L68>)
+
+```go
+func (cs Handler[T]) File() string
+```
+
+File returns the config file path.
+
+<a name="Handler[T].Init"></a>
+### func \(\*Handler\[T\]\) [Init](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L30>)
+
+```go
+func (h *Handler[T]) Init(dispName, file string, defData []byte, dirMode fs.FileMode) (bool, error)
+```
+
+Init will create a config loader and its file if missing. Returns true if load is needed.
+
+<a name="Handler[T].Load"></a>
+### func \(\*Handler\[T\]\) [Load](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L52>)
+
+```go
+func (cs *Handler[T]) Load(obj *T, fieldKey FieldMatching) error
+```
+
+Load loads the ini config data.
+
 <a name="Keyer"></a>
-## type Keyer
+## type [Keyer](<https://github.com/cardok/golib/blob/main/confini/confini.go#L1033-L1035>)
 
 
 
@@ -1096,8 +1260,46 @@ type Keyer interface {
 }
 ```
 
+<a name="SliceMutex"></a>
+## type [SliceMutex](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L199-L201>)
+
+
+
+```go
+type SliceMutex struct {
+    Mu sync.RWMutex
+}
+```
+
+<a name="NewSliceMutex"></a>
+### func [NewSliceMutex](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L203>)
+
+```go
+func NewSliceMutex() *SliceMutex
+```
+
+
+
+<a name="SliceMutex.LoadFile"></a>
+### func \(\*SliceMutex\) [LoadFile](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L207>)
+
+```go
+func (d *SliceMutex) LoadFile[T interface{ Type() string }](file string, toGroup func(*T, string)) ([]*T, error)
+```
+
+
+
+<a name="SliceMutex.SaveFile"></a>
+### func \(\*SliceMutex\) [SaveFile](<https://github.com/cardok/golib/blob/main/confini/handlerini.go#L215>)
+
+```go
+func (d *SliceMutex) SaveFile[T interface{ Type() string }](file string, fromGroup func(*T) string, list ...*T) error
+```
+
+SaveFile saves a file to disk. Info or error is logged.
+
 <a name="Source"></a>
-## type Source
+## type [Source](<https://github.com/cardok/golib/blob/main/confini/confini.go#L422-L426>)
 
 
 
@@ -1110,7 +1312,7 @@ type Source interface {
 ```
 
 <a name="UpgradeType"></a>
-## type UpgradeType
+## type [UpgradeType](<https://github.com/cardok/golib/blob/main/confini/confini.go#L892>)
 
 
 
@@ -1130,7 +1332,7 @@ const (
 ```
 
 <a name="UpgradeType.String"></a>
-### func \(UpgradeType\) String
+### func \(UpgradeType\) [String](<https://github.com/cardok/golib/blob/main/confini/confini.go#L901>)
 
 ```go
 func (u UpgradeType) String() string
@@ -1139,7 +1341,7 @@ func (u UpgradeType) String() string
 
 
 <a name="Version"></a>
-## type Version
+## type [Version](<https://github.com/cardok/golib/blob/main/confini/confini.go#L876-L890>)
 
 
 
@@ -1162,7 +1364,7 @@ type Version interface {
 ```
 
 <a name="NewVersion"></a>
-### func NewVersion
+### func [NewVersion](<https://github.com/cardok/golib/blob/main/confini/confini.go#L905>)
 
 ```go
 func NewVersion() Version
@@ -1171,7 +1373,7 @@ func NewVersion() Version
 
 
 <a name="ParseVersion"></a>
-### func ParseVersion
+### func [ParseVersion](<https://github.com/cardok/golib/blob/main/confini/confini.go#L826>)
 
 ```go
 func ParseVersion(strComment string) (Version, string)

@@ -87,6 +87,7 @@ const (
 )
 
 var ErrEmptyFile = errors.New("empty file")
+var ErrEmptyPath = errors.New("empty path")
 
 // TestMkDir creates a dir if needed.
 func TestMkDir(path string, mode os.FileMode) error {
@@ -177,15 +178,19 @@ func Reader(filePath string) (r io.Reader, size int64, close func() error, e err
 
 // Save write a file to disk at given location.
 // Optional fileMode defaults to [FileMode].
-func Save(path string, data []byte, mode ...os.FileMode) error {
-	if len(mode) == 0 {
-		return os.WriteFile(path, data, FileMode)
+func Save(path string, data []byte, modes ...os.FileMode) error {
+	mode := FileMode
+	if len(modes) > 0 {
+		mode = modes[0]
 	}
 
-	// TODO: if IsExist(path ){replace}
-	// https://github.com/google/renameio
-
-	return os.WriteFile(path, data, mode[0])
+	// TODO: maybe use dedicated lib for this: https://github.com/google/renameio
+	tmp := path + ".tmpRename"
+	e := os.WriteFile(path, data, mode)
+	if e != nil {
+		return e
+	}
+	return os.Rename(tmp, path)
 }
 
 // SetLastModif save download date file for a package.
@@ -209,7 +214,6 @@ func (j *Jsoner[T]) Init(file string) {
 		return
 	}
 	j.file = file
-	// *j = Jsoner[T]{file: file}
 }
 
 // Load loads data from file.
@@ -229,11 +233,8 @@ func (j *Jsoner[T]) Load(obj *T) error {
 		e = json.Unmarshal(b, ptr)
 	}
 
-	// fmt.Println(ptr)
-
 	*obj = *ptr // Force ptr value as object is recreated.
-	// j.file = sav.File()
-	*j = sav // Force value of handler as it's set to blank by unmarshal.
+	*j = sav    // Force value of handler as it's set to blank by unmarshal.
 	return e
 }
 
@@ -259,32 +260,31 @@ func (j Jsoner[T]) File() string { return j.file }
 // Selfer provides auto load/save
 type Selfer interface {
 	Load() error
-	Init(log Logger, dispName, file string, defData []byte, dirMode fs.FileMode) (bool, error)
+	Init(dispName, file string, defData []byte, dirMode fs.FileMode) (bool, error)
 }
 
 // Init will try to load config data from the file, and create it if missing.
 // All errors are blocking and already logged.
-func Init(log Logger, cfg Selfer, file string, defalt []byte) error {
+func Init(cfg Selfer, file string, defalt []byte) error {
 	if file == "" {
-		e := errors.New("empty the config path is")
-		log.Err(e)
-		return e
+		return ErrEmptyPath
 	}
-	_, e := cfg.Init(log, "cfani", file, defalt, FileMode)
-	if log.Err(e, "impossible to init the config is") {
+	_, e := cfg.Init("cfani", file, defalt, DirMode)
+	if e != nil {
 		return e
 	}
 	e = cfg.Load()
-	if log.Err(e, "impossible to load the config is") {
+	if e != nil {
 		return e
 	}
 	return nil
 }
 
 // MustInit exits the program if [Init] fails. Use before the GTK run.
-func MustInit(log Logger, cfg Selfer, file string, defalt []byte) {
-	e := Init(log, cfg, file, defalt)
+func MustInit(cfg Selfer, file string, defalt []byte) {
+	e := Init(cfg, file, defalt)
 	if e != nil {
+		fmt.Println("init:", e)
 		os.Exit(1)
 	}
 }
@@ -361,6 +361,20 @@ type FileInfo struct {
 	FileDate time.Time
 }
 
+// ParseDirs returns the data to cache.
+func ParseDirs(log Logger, extWhitelist []string, dirs ...string) ([]FileInfo, []error) {
+	var list []FileInfo
+	var errs []error
+	for _, dir := range dirs {
+		add, e := ParseDir(log, Opener, extWhitelist, dir, dir)
+		list = append(list, add...)
+		if e != nil {
+			errs = append(errs, e)
+		}
+	}
+	return list, errs
+}
+
 // ParseDir recursively scans currentPath and returns files matching
 // extWhiteList. DirName is relative to sourcePath.
 // Errors from nested directories are joined and returned with the
@@ -396,16 +410,14 @@ func ParseDir(
 
 		case file.IsDir():
 			path := filepath.Join(currentPath, file.Name())
-			items, e := ParseDir(
-				log, open, extWhiteList, sourcePath, path,
-			)
+			items, e := ParseDir(log, open, extWhiteList, sourcePath, path)
 			list = append(list, items...)
 			if e != nil {
 				errs = errors.Join(errs, e)
 				log.Err(e, "scan dir", path)
 			}
 
-		case !matchExt(file.Name(), extWhiteList):
+		case len(extWhiteList) > 0 && !matchExt(file.Name(), extWhiteList):
 			log.Debug(
 				"scan dir dropped file extension filtered",
 				currentPath, file.Name(),

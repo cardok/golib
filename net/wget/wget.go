@@ -1,5 +1,5 @@
-// Package download gets content from the network.
-package download
+// Package wget gets content from the network.
+package wget
 
 import (
 	"encoding/json"

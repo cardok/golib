@@ -26,6 +26,8 @@ const (
 	BgMagenta  = "\x1b[45m" // Background Magenta.
 	BgCyan     = "\x1b[46m" // Background Cyan.
 	BgWhite    = "\x1b[47m" // Background White.
+	FgGray     = "\033[90m"
+	FgOrange   = "\033[38;5;130m"
 )
 
 // Yellow formatting of text.
@@ -49,4 +51,9 @@ func Colored(msg, col string) string {
 		return ""
 	}
 	return col + msg + Reset
+}
+
+// Hyperlink formats the message with a link.
+func Hyperlink(url, text string) string {
+	return "\033]8;;" + url + "\033\\" + text + "\033]8;;\033\\"
 }

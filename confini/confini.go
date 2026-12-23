@@ -6,7 +6,7 @@ It is designed to handle both simple configuration files and complex
 application configurations, allowing multiple structs to share INI groups
 and custom field parsing and mapping strategies.
 
-# Struct Unmarshaling and Mapping
+## Struct Unmarshaling and Mapping
 
 [Conf.Unmarshal] loads INI data into a two-level struct hierarchy:
 
@@ -27,7 +27,7 @@ Field matching is controlled by a [FieldMatching] strategy:
 
 Use `conf:"-"` to exclude a field from matching.
 
-# Supported Types
+## Supported Types
 
 The [Allowed] type constraint defines the types supported by generic value
 access and standard field unmarshaling.
@@ -47,7 +47,7 @@ convention.
 String and []byte fields support a `default:"VALUE"` tag, which provides
 a fallback value when the corresponding INI key is empty.
 
-# Custom Field Unmarshaling
+## Custom Field Unmarshaling
 
 Custom field parsing can be hooked through [Conf.SetUnmarshalFieldFunc].
 
@@ -64,7 +64,7 @@ allows standard field parsing to continue.
 This mechanism can also override standard parsing for otherwise supported
 types.
 
-# Group Operations
+## Group Operations
 
 Individual INI groups can be accessed directly using:
 
@@ -74,7 +74,7 @@ Individual INI groups can be accessed directly using:
 These operations use a [FieldMatching] strategy, just like the main
 unmarshaling and marshaling operations.
 
-# Direct Key Access and Iteration
+## Direct Key Access and Iteration
 
 [ConfReader] and [ConfUpdater] provide interfaces for reading and modifying
 configuration data.
@@ -94,7 +94,7 @@ Traversal:
 
 [ConfKeyer] provides access to key names, values and comments.
 
-# Comments and Metadata
+## Comments and Metadata
 
 Configuration keys can carry associated comments and metadata.
 
@@ -104,7 +104,7 @@ including optional Cairo-Dock widget types and options.
 [ConfKeyer] exposes comment access and modification through [ConfKeyer.Comment] and
 [ConfKeyer.SetComment].
 
-# Semantic Versioning
+## Semantic Versioning
 
 Configuration files support a semantic version header formatted as:
 
@@ -122,7 +122,7 @@ Upgrade levels are represented by:
   - [UpgradeMinor]: Increments the minor component and resets micro.
   - [UpgradeMajor]: Increments the major component and resets minor and micro.
 
-# Configuration Migration
+## Configuration Migration
 
 Configuration migration transfers existing values from an older
 configuration into a new template.
@@ -143,7 +143,7 @@ up to date, creating it when missing or migrating it when necessary.
 
 A backup is recommended before performing an upgrade.
 
-# File Storage and Lifecycle
+## File Storage and Lifecycle
 
 Configuration data can be created from several source types through New:
 
@@ -169,7 +169,7 @@ File operations include:
 File creation accepts directory permissions, allowing configuration
 directories to be created with restricted access when needed.
 
-# Error Handling
+## Error Handling
 
 Non-fatal unmarshaling, type conversion and reflection errors are
 accumulated in Conf.Errors.
@@ -179,14 +179,14 @@ problems to be collected during a single operation.
 
 File operations return errors directly and stop when an operation fails.
 
-# Interfaces
+## Interfaces
 
 [ConfReader] exposes read-only configuration operations.
 
 [ConfUpdater] embeds [ConfReader] and adds write operations, allowing
 functions to accept the minimum required configuration interface.
 
-# Struct example.
+## Struct example.
 
 	type Config struct {
 		DB            `group:"DB"`       // For file section: [DB]
@@ -203,7 +203,33 @@ functions to accept the minimum required configuration interface.
 		Default  string `default:"value"` //
 	}
 
-# Implementation Notes
+## HANDLER
+
+[Handler] provides a reusable INI configuration loader and saver for
+application settings.
+
+[Configer] defines the configuration interface required by Handler.
+It provides access to the logger and configuration file path.
+
+[Handler.Init] creates the configuration file when missing, upgrades it
+when necessary, and initializes the handler. Its boolean return indicates
+whether loading is needed.
+
+[Handler.Load] loads the configuration into the supplied object using
+the requested [FieldMatching] strategy. It restores the handler state
+after unmarshalling.
+
+## Collection & DB Persistence (LoadSlice / SaveSlice)
+
+[LoadSlice] and [SaveSlice] treat an INI file as a lightweight record store, where each section
+header represents a unique record key/title and section key-value pairs map to struct fields.
+
+  - LoadSlice[T](path, matcher, toGroup) unmarshals all sections into a slice of *T,
+    invoking toGroup(*T, groupName) to bind the section header to each instance.
+  - SaveSlice[T](path, matcher, toTitle, items...) serializes a collection of T items
+    into INI sections, calling toTitle(item) to extract each section header.
+
+## Implementation Notes
 
 The underlying INI parser collects global comments and associates them
 with the first group found.
@@ -221,30 +247,30 @@ Some behaviors and compatibility features originate from the Cairo-Dock
 configuration system and are retained for application configuration
 migration and metadata handling.
 
-# HANDLER
+## TODO
 
-[Handler] provides a reusable INI configuration loader and saver for
-application settings.
+- fix [MatchField] ignoring '-' tag.
+- change tag to confini? with option similar to pagse to change.
+- fix special output format, or warn about. Add options to restore dock format (or just auto on versioned is fine?)
+maybe just a separator line only when there is an associated comment.
+- update custom go-ini lib. Try to merge options in core.
 
-[Configer] defines the configuration interface required by Handler.
-It provides access to the logger and configuration file path.
+- default tag on all types.
+- iter.Seq2 group:key.
+- reintegrate Duration type as int seconds for tickers (and Template?)
+- Allowed += ~float32 ~[]float32  ~[]uint
+- Option for the main struct to be renewed on every call to ensure it contains only new data from the source, so other fields, if any, are to be saved/reapplied on each Unmarshal call.
+- remove constraint: "Nested structs must be structs, not pointers." and more depth parsing, to be more flexible
 
-[Handler.Init] creates the configuration file when missing, upgrades it
-when necessary, and initializes the handler. Its boolean return indicates
-whether loading is needed.
+### LATER:
 
-[Handler.Load] loads the configuration into the supplied object using
-the requested [FieldMatching] strategy. It restores the handler state
-after unmarshalling.
+**JSON Key Encoding (`confjson` Tag ?)**
 
-# LATER:
+Complex struct fields (such as maps, nested structs, or arbitrary slices) can be
+transparently serialized as JSON strings within INI key values by specifying the
+`confjson:"KEY_NAME"` struct tag.
 
-  - default tag on all types.
-  - iter.Seq2 group:key.
-  - reintegrate Duration type as int seconds for tickers (and Template?)
-  - Allowed += ~float32 ~[]float32  []uint
-  - Option for the main struct to be renewed on every call to ensure it contains only new data from the source, so other fields, if any, are to be saved/reapplied on each Unmarshal call.
-  - remove constraint: "Nested structs must be structs, not pointers." and more depth parsing, to be more flexible
+Alternative : auto (de)compress all slice/map/struct at key level.
 */
 package confini
 
@@ -279,6 +305,7 @@ type Allowed interface {
 var (
 	ErrBadFormat       = errors.New("bad format")
 	ErrBadType         = errors.New("bad type")
+	ErrNoData          = errors.New("missing data")
 	ErrTypeUnknown     = errors.New("type unknown")
 	ErrVersionNotFound = errors.New("version not found")
 	FmtBadType         = "%w: %T is not assignable to %T"
@@ -291,9 +318,12 @@ var (
 
 // Set ini parser formater options.
 func init() {
-	ini.PrettyFormat = false   // Don't try to align equal signs.*
-	ini.PrettySectionLines = 2 // Lines before sections.
-	ini.CommentPrefix = ""     // No indent in front of comments.
+	// ini.PrettyFormat = false   // Don't try to align equal signs.*
+	// ini.PrettySectionLines = 2 // Lines before sections.
+	// ini.CommentPrefix = ""     // No indent in front of comments.
+
+	ini.PrettyFormat = false
+	ini.PrettyField = false
 }
 
 // ConfKeyer defines a config key interaction.
@@ -479,8 +509,34 @@ func (c *Conf) WriteTo(w io.Writer) (int64, error) {
 		if e != nil {
 			return count, e
 		}
+
+		// TODO: add option
+		ini.PrettyFormat = false   // Don't try to align equal signs.
+		ini.PrettyField = true     // Separator line between fields.
+		ini.PrettySectionLines = 2 // Lines before sections.
+		ini.CommentPrefix = ""     // No indent in front of comments.
+
+		defer func() {
+			ini.PrettyFormat = true
+			ini.PrettyField = false
+			ini.PrettySectionLines = 0
+			ini.CommentPrefix = " "
+		}()
+	} else {
+
+		// TODO: add option
+		// and MUST NOT IN VERSIONED MODE. breaks all frames structure
+		c.Range(func(group string, keys []ConfKeyer) {
+			for _, key := range keys {
+				if key.Sprint() == "" {
+					c.File.Section(group).DeleteKey(key.Name())
+				}
+			}
+		})
 	}
+
 	n, e := c.File.WriteTo(w)
+
 	return count + n, e
 }
 
@@ -497,6 +553,7 @@ func (c *Conf) SaveTo(filePath string, fileMode ...os.FileMode) error {
 	return files.Save(filePath, content, fileMode[0])
 }
 
+//
 //---------------------------------------------------------------[ UNMARSHAL ]--
 
 // SetUnmarshalFieldFunc sets a custom field parser that runs first.
@@ -659,6 +716,7 @@ func fieldFromConfBasic(elem reflect.Value, ck *ini.Key, tag reflect.StructTag) 
 	return true, nil
 }
 
+//
 //-----------------------------------------------------------------[ MARSHAL ]--
 
 // MarshalGroup fills the struct provided with data from the config.
@@ -681,6 +739,7 @@ func (c *Conf) MarshalGroup(group string, v any, fieldKey FieldMatching) error {
 	return errs.Join()
 }
 
+//
 //--------------------------------------------------------------[ SET VALUES ]--
 
 // Set assigns the value for the group/key reference.
@@ -716,8 +775,25 @@ func keyset(todisk *ini.Key, uncast any) error {
 		todisk.SetValue(strings.Join(v, ";"))
 
 	default:
-		return fmt.Errorf("config.Set unknown type: %T", uncast)
+		rv := reflect.ValueOf(uncast)
+		switch rv.Kind() {
+		case reflect.String:
+			todisk.SetValue(rv.String())
 
+		case reflect.Slice:
+			if rv.Type().Elem().Kind() == reflect.String {
+				strs := make([]string, rv.Len())
+				for i := range rv.Len() {
+					strs[i] = rv.Index(i).String()
+				}
+				todisk.SetValue(strings.Join(strs, ";"))
+				return nil
+			}
+			return fmt.Errorf("config.Set unknown type: %T", uncast)
+
+		default:
+			return fmt.Errorf("config.Set unknown type: %T", uncast)
+		}
 	}
 	return nil
 }
@@ -757,7 +833,7 @@ func (c *Conf) VersionDetect() {
 	if sect == nil {
 		fmt.Println("empty config")
 
-		// TODO NEED ERROR
+		// TODO: NEED ERROR
 		// c.Log.NewWarn("conf detect version", "no sections")
 		return
 	}
@@ -1051,7 +1127,7 @@ func (o *value) Get(ptr any) error {
 		*v = o.k.Strings(";")
 
 	default:
-		fmt.Println("confini value get")
+		// fmt.Printf("confini key %s %s: %s: %T\n", o.group, o.name, ErrTypeUnknown, ptr)
 		_, file, line, _ := runtime.Caller(1)
 		fmt.Println(file, line)
 		_, file, line, _ = runtime.Caller(2)
