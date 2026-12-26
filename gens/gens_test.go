@@ -6,7 +6,8 @@ import (
 
 	"github.com/cardok/golib/gens"
 
-	"github.com/stretchr/testify/assert"
+	"go-simpler.org/assert"
+	. "go-simpler.org/assert/EF"
 )
 
 func TestTernary(t *testing.T) {
@@ -42,12 +43,12 @@ func TestTernFunc_direct(t *testing.T) {
 }
 
 func TestTernFunc_fail(t *testing.T) {
-	assert.Equal(t, "", gens.TernFunc[string](true, 1, 0))
+	assert.Equal[E](t, gens.TernFunc[string](true, 1, 0), "")
 }
 
 func testList(t *testing.T, m map[any]any) {
 	for exp, got := range m {
-		assert.Equal(t, exp, got)
+		assert.Equal[E](t, got, exp)
 	}
 }
 
@@ -112,6 +113,6 @@ func TestIsInRange_string(t *testing.T) {
 }
 
 func testRange[T cmp.Ordered](t *testing.T, msg string, min, test, max, out T, ok bool) {
-	assert.Equal(t, ok, gens.IsInRange(min, test, max), "is in range "+msg)
-	assert.Equal(t, out, gens.InRange(min, test, max), "in range "+msg)
+	assert.Equal[E](t, gens.IsInRange(min, test, max), ok, "is in range "+msg)
+	assert.Equal[E](t, gens.InRange(min, test, max), out, "in range "+msg)
 }

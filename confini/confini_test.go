@@ -9,7 +9,8 @@ import (
 	"github.com/cardok/golib/confini" // Config parser.
 	"github.com/cardok/golib/logr"
 
-	"github.com/stretchr/testify/assert"
+	"go-simpler.org/assert"
+	. "go-simpler.org/assert/EF"
 )
 
 func ExampleConf_UnmarshalGroup() {
@@ -109,10 +110,10 @@ func GetLoaded() *confini.Conf {
 
 func TestLoad_empty(t *testing.T) {
 	cfg, e := confini.Load()
-	assert.NoError(t, e)
+	assert.NoErr[E](t, e)
 	b, e := cfg.Bytes()
-	assert.NoError(t, e)
-	assert.Nil(t, b)
+	assert.NoErr[E](t, e)
+	assert.Equal[E](t, b, nil)
 }
 
 const iniComments = `#Section 1
@@ -142,18 +143,18 @@ func TestConf_Load_Reader(t *testing.T) {
 	ctext := []string{"1", "2"}
 
 	cfg, e := confini.Load(strings.NewReader(iniComments))
-	assert.NoError(t, e, "Load iniComments")
-	assert.Len(t, cfg.SectionStrings(), 2, "section count")
+	assert.NoErr[E](t, e, "Load iniComments")
+	assert.Equal[E](t, len(cfg.SectionStrings()), 2, "section count")
 	for snum, sname := range []string{"sect1", "sect2"} {
 		sect := cfg.Section(sname)
-		assert.Equal(t, sname, sect.Name(), "section Name")
-		assert.Equal(t, strings.Replace(sname, "sect", "#Section ", 1), sect.Comment, "section Comment")
+		assert.Equal[E](t, sect.Name(), sname, "section Name")
+		assert.Equal[E](t, sect.Comment, strings.Replace(sname, "sect", "#Section ", 1), "section Comment")
 
-		assert.Len(t, sect.Keys(), 2, "section count")
+		assert.Equal[E](t, len(sect.Keys()), 2, "section count")
 		for knum, key := range sect.Keys() {
-			assert.Equal(t, kprefix[snum]+ktext[knum], key.Name(), "key Name")
-			assert.Equal(t, vprefix[snum]+ktext[knum], key.Value(), "key Value")
-			assert.Equal(t, "#"+string(byte(kprefix[snum][0])-32)+" "+ctext[knum], key.Comment, "key Comment")
+			assert.Equal[E](t, key.Name(), kprefix[snum]+ktext[knum], "key Name")
+			assert.Equal[E](t, key.Value(), vprefix[snum]+ktext[knum], "key Value")
+			assert.Equal[E](t, key.Comment, "#"+string(byte(kprefix[snum][0])-32)+" "+ctext[knum], "key Comment")
 		}
 	}
 
@@ -173,7 +174,7 @@ strings=any;more
 
 func TestConf_Get(t *testing.T) {
 	cfg, e := confini.Load(iniValues)
-	assert.NoError(t, e, "Load iniValues")
+	assert.NoErr[E](t, e, "Load iniValues")
 
 	for key, ptr := range map[string]any{
 		"bool":    true,
@@ -186,51 +187,51 @@ func TestConf_Get(t *testing.T) {
 		"floats":  []float64{1.2, 3.4},
 		"strings": []string{"any", "more"},
 	} {
-		switch (ptr).(type) {
+		switch v := (ptr).(type) {
 		case bool:
 			zero := false
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 
 		case int:
 			zero := 0
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 
 		case uint:
 			zero := uint(0)
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 
 		case float64:
 			zero := 0.
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 
 		case string:
 			zero := ""
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 
 		case []bool:
 			zero := []bool{}
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 
 		case []int:
 			zero := []int{}
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 
 		case []float64:
 			zero := []float64{}
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 
 		case []string:
 			zero := []string{}
 			cfg.Get("values", key, &zero)
-			assert.Equal(t, ptr, zero, "value")
+			assert.Equal[E](t, v, zero, "value")
 		}
 	}
 
@@ -269,23 +270,23 @@ type groupTypes struct {
 
 func TestConf_UnmarshalGroup_Types(t *testing.T) {
 	cfg, e := confini.Load(iniAllTypes)
-	assert.NoError(t, e, "Load iniAllTypes")
+	assert.NoErr[E](t, e, "Load iniAllTypes")
 
 	data := &groupTypes{}
 	errs := cfg.UnmarshalGroup("Test", data, confini.MatchTagOrField)
-	assert.NoError(t, errors.Join(errs...), "Unmarshal")
+	assert.NoErr[E](t, errors.Join(errs...), "Unmarshal")
 
 	fmt.Printf("%##v\n", data)
-	assert.Equal(t, true, data.B, "bool")
-	assert.Equal(t, 1, data.I, "int")
-	assert.Equal(t, uint(2), data.U, "uint")
-	assert.Equal(t, 1.1, data.F, "float")
-	assert.Equal(t, "a", data.S, "string")
-	assert.Equal(t, []byte("b"), data.By, "bytes")
-	assert.Equal(t, []bool{true, true}, data.Lb, "bools")
-	assert.Equal(t, []int{1, 2}, data.Li, "ints")
-	assert.Equal(t, []float64{1.2, 3.4}, data.Lf, "floats")
-	assert.Equal(t, []string{"a", "b"}, data.Ls, "strings")
+	assert.Equal[E](t, data.B, true, "bool")
+	assert.Equal[E](t, data.I, 1, "int")
+	assert.Equal[E](t, data.U, uint(2), "uint")
+	assert.Equal[E](t, data.F, 1.1, "float")
+	assert.Equal[E](t, data.S, "a", "string")
+	assert.Equal[E](t, data.By, []byte("b"), "bytes")
+	assert.Equal[E](t, data.Lb, []bool{true, true}, "bools")
+	assert.Equal[E](t, data.Li, []int{1, 2}, "ints")
+	assert.Equal[E](t, data.Lf, []float64{1.2, 3.4}, "floats")
+	assert.Equal[E](t, data.Ls, []string{"a", "b"}, "strings")
 }
 
 func TestFileVersion(t *testing.T) {
@@ -302,15 +303,15 @@ func TestFileVersion(t *testing.T) {
 		{4, 5, 6, "#4.5.6\n#\n#\n#\n# extra space", "4.5.6", "# extra space"},
 	} {
 		vers, remain := confini.ParseVersion(v.input)
-		assert.Equal(t, v.remain, remain, "remain")
+		assert.Equal[E](t, remain, v.remain, "remain")
 		if v.version == "" {
-			assert.False(t, vers.IsSet(), "no version")
+			assert.Equal[E](t, vers.IsSet(), false, "no version")
 		} else {
-			assert.Equal(t, v.version, vers.String(), "version")
+			assert.Equal[E](t, vers.String(), v.version, "version")
 			major, minor, micro := vers.Ints()
-			assert.Equal(t, v.major, major, "major")
-			assert.Equal(t, v.minor, minor, "minor")
-			assert.Equal(t, v.micro, micro, "micro")
+			assert.Equal[E](t, major, v.major, "major")
+			assert.Equal[E](t, minor, v.minor, "minor")
+			assert.Equal[E](t, micro, v.micro, "micro")
 		}
 	}
 }
@@ -334,8 +335,8 @@ func TestVersion_IsEqualOrHigher(t *testing.T) {
 		current := confini.NewVersion().Set(v.c1, v.c2, v.c3)
 		test := confini.NewVersion().Set(v.t1, v.t2, v.t3)
 		equal, higher := current.IsEqualOrHigher(test)
-		assert.Equal(t, v.equal, equal, "equal")
-		assert.Equal(t, v.higher, higher, "higher")
+		assert.Equal[E](t, equal, v.equal, "equal")
+		assert.Equal[E](t, higher, v.higher, "higher")
 	}
 }
 
@@ -344,9 +345,9 @@ func TestVersion_Upgrade(t *testing.T) {
 		vers := confini.NewVersion().Set(v.c1, v.c2, v.c3)
 		vers.Upgrade(v.up)
 		major, minor, micro := vers.Ints()
-		assert.Equal(t, v.t1, major, "major i=%d", i)
-		assert.Equal(t, v.t2, minor, "minor i=%d", i)
-		assert.Equal(t, v.t3, micro, "micro i=%d", i)
+		assert.Equal[E](t, major, v.t1, "major i=%d", i)
+		assert.Equal[E](t, minor, v.t2, "minor i=%d", i)
+		assert.Equal[E](t, micro, v.t3, "micro i=%d", i)
 	}
 }
 
@@ -354,16 +355,16 @@ func TestFileUpgrader(t *testing.T) {
 	oldConf := strings.NewReader("#0.1.0\n\n" + iniComments)
 	newConf := strings.NewReader("#0.1.2\n\n" + iniComments)
 	c, e := confini.FileUpgrader(oldConf, newConf)
-	assert.NoError(t, e, "FileUpgrader")
+	assert.NoErr[E](t, e, "FileUpgrader")
 	// assert.Equal(t, "0.1.2", c.Version.String(), "Version")
 	equal, _ := c.Version().IsEqualOrHigher(confini.NewVersion().Set(0, 1, 2))
-	assert.True(t, equal, "version")
+	assert.Equal[E](t, equal, true, "version")
 
 	data, e := c.Bytes()
-	assert.NoError(t, e, "Bytes")
+	assert.NoErr[E](t, e, "Bytes")
 	exp := "#0.1.2\n\n" + iniComments
 
-	assert.Equal(t, exp, string(data), "upgrade content")
+	assert.Equal[E](t, string(data), exp, "upgrade content")
 }
 
 // func newFromSource(t *testing.T, str string) *confini.Conf {

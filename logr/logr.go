@@ -1,5 +1,5 @@
 /*
-Package log is a simple colored info and errors logger.
+Package logr provides a simple colored info and error logger with action tracking.
 
 Errors will be displayed only if they are valid, so you can send all your errors
 without having to bother if they are filled or not.
