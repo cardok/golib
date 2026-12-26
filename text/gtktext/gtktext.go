@@ -1,4 +1,4 @@
-// Package gtktext formats strings for Pango / gtk.
+// Package gtktext formats strings using Pango and GTK markup.
 //
 // See:
 //

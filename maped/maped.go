@@ -1,3 +1,4 @@
+// Package maped provides generic helpers for inspecting and transforming maps.
 package maped
 
 import "errors"

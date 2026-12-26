@@ -1,4 +1,4 @@
-// Package reveal dive into struct reflection.
+// Package reveal provides struct reflection utilities.
 package reveal
 
 import (

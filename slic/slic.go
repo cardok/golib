@@ -1,3 +1,22 @@
+// Package slic provides generic slice wrappers, error accumulators, and functional
+// transformation, filtering, and ordering utilities.
+//
+// # Transformations & Grouping
+//
+//   - [Cast]: maps a variadic list of S elements into []D via a conversion callback.
+//   - [ToMap] and [Group]: indexes items into a map[K]V or map[K][E][V] by extracted key.
+//   - [Split] and [CompareFunc]: partitions a slice by predicate or computes symmetric differences.
+//
+// # Filtering & Lookup
+//
+//   - [Filter], [FilterEmpty], [Find], and [FirstNonZero]: selects or locates matching elements.
+//   - [FilterPrefix] and [FilterValueFunc]: builds composable predicates for struct fields.
+//   - [Get] and [MoveDelta] / [MoveDeltaFunc]: supports negative-index access and relative reordering.
+//
+// # Stateful Wrappers & Error Accumulation
+//
+//   - [E]: generic slice wrapper with fluent mutation, traversal ([E.Walk], [E.Range]), and filtering methods.
+//   - [Errs] and [WithErr]: collects non-nil errors across loops for [errors.Join].
 package slic
 
 import (

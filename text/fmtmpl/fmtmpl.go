@@ -1,3 +1,4 @@
+// Package fmtmpl parses and renders Go text and HTML templates with custom helper functions.
 package fmtmpl
 
 import (
