@@ -340,8 +340,9 @@ func (line *Line) sprintContentDash(id int, col ColInfo) (out string) {
 }
 
 func (line *Line) sprintEmptyFilled(id int, col ColInfo) (out string) {
+	format, content := line.CellData(id, col)
 	if len(line.content[id]) > 0 {
-		return fmt.Sprintf(line.CellData(id, col))
+		return fmt.Sprintf(format, content)
 	}
 	return line.dash(id)
 }

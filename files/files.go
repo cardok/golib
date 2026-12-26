@@ -186,7 +186,7 @@ func Save(path string, data []byte, modes ...os.FileMode) error {
 
 	// TODO: maybe use dedicated lib for this: https://github.com/google/renameio
 	tmp := path + ".tmpRename"
-	e := os.WriteFile(path, data, mode)
+	e := os.WriteFile(tmp, data, mode)
 	if e != nil {
 		return e
 	}
@@ -244,7 +244,7 @@ func (j *Jsoner[T]) Save(obj *T) error {
 	if e != nil {
 		return fmt.Errorf("save file '%s' : %w", j.File(), e)
 	}
-	e = os.WriteFile(j.File(), b, FileMode)
+	e = Save(j.File(), b, FileMode)
 	if e != nil {
 		return fmt.Errorf("save file '%s' : %w", j.File(), e)
 	}
