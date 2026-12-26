@@ -19,24 +19,14 @@ package websrv
 import (
 	"context"
 	"errors"
-	"expvar"
 	"fmt"
 	"net"
 	"net/http"
-	"net/http/pprof" // Web service for pprof.
 	"net/url"
-	"runtime"
+	"slices"
 	"strconv"
 	"strings"
-
-	"github.com/maruel/panicparse/v2/stack/webstack"
-)
-
-// Monitoring registered services.
-const (
-	PathPprof   = "debug/pprof/"
-	PathThreads = "debug/threads/"
-	PathVars    = "debug/vars"
+	"time"
 )
 
 var (
@@ -57,22 +47,12 @@ var (
 	ErrFuncMissing  = errors.New("empty func")
 )
 
-// Logger defines reporting methods used. See [logr.Logger]
-type Logger interface {
-	Debug(msg string, more ...any)
-	Info(msg string, more ...any)
-	Err(e error, msg ...any) (fail bool)
-	GoAsync(name string, call func())
-}
-
 // Init creates the default Service with a logger for monitoring.
 // Only creates the service once, safe to call multiple times.
-func Init(log Logger, host string, port int) *Srv {
+func Init(host string, port int) *Srv {
 	if Service != nil {
 		return Service
 	}
-
-	expvar.Publish("goroutines", expvar.Func(func() interface{} { return runtime.NumGoroutine() }))
 
 	if host == "" {
 		host = DefaultHost
@@ -80,14 +60,15 @@ func Init(log Logger, host string, port int) *Srv {
 	if port <= 0 {
 		port = DefaultPort
 	}
-	Service = NewSrv(log, host, port)
+	Service = NewSrv(host, port)
+
 	return Service
 }
 
 type service struct {
 	started bool
 	call    http.HandlerFunc
-	log     Logger
+	Pages   []Page
 }
 
 // Srv defines a web service handling subservices.
@@ -95,48 +76,89 @@ type Srv struct {
 	Host string // Where to
 	Port int    // Listen.
 
-	list map[string]*service // Registered services.
-	srv  *http.Server        // Web server.
-	log  Logger              // Logger.
+	favicon      []byte // Site icon.
+	icontype     string // Icon mimetype.
+	errStartFail func(error)
+	list         map[string]*service // Registered services.
+	ordered      []string            // Registered services. (just to get them always in same order for lists)
+	srv          *http.Server        // Web server.
+
+	logState    func(string, bool)
+	logActivity func(state, path, origin, ua string)
 }
 
 // NewSrv creates a new web server managing multiple services.
 // You better use the already created Service var.
-func NewSrv(log Logger, host string, port int) *Srv {
+func NewSrv(host string, port int) *Srv {
 	srv := &Srv{
 		Host: host,
 		Port: port,
 		list: make(map[string]*service),
-		log:  log,
+		srv: &http.Server{
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       10 * time.Second, //cfg.GetReadTimeout(),
+			IdleTimeout:       120 * time.Second,
+			MaxHeaderBytes:    1 << 16, // 64 KiB
+		},
+		// log: log,
 	}
-	srv.Register(PathPprof, pprof.Index)
-	srv.Register(PathThreads, webstack.SnapshotHandler)
-	srv.Register(PathVars, expvar.Handler().ServeHTTP)
 	return srv
 }
 
-// URL returns the service location: host:port
-func (s *Srv) URL() string {
+func (s *Srv) SetLogActivity(logActivity func(state, path, origin, ua string)) *Srv {
+	s.logActivity = logActivity
+	return s
+}
+
+func (s *Srv) SetLogState(logState func(string, bool)) *Srv {
+	s.logState = logState
+	return s
+}
+
+func (s *Srv) SetStartFail(call func(error)) *Srv {
+	s.errStartFail = call
+	return s
+}
+
+// SetFavIcon sets the site icon for browsers.
+func (s *Srv) SetFavIcon(icon []byte, contentType string) *Srv {
+	s.favicon = icon
+	s.icontype = contentType
+	return s
+}
+
+// Scheme returns the service scheme: plain http for loopback, https otherwise.
+func (s *Srv) Scheme() string {
+	switch s.Host {
+	case "localhost", "127.0.0.1", "::1":
+		return "http"
+	default:
+		return "https"
+	}
+}
+
+// URL returns the service location: scheme://host:port
+func (s *Srv) URL(paths ...string) string {
 	if s == nil {
 		return ""
 	}
-	return net.JoinHostPort(s.Host, strconv.Itoa(s.Port))
-	// return s.Host + ":" + strconv.Itoa(s.Port)
+	path := ""
+	if len(paths) > 0 {
+		path, _ = url.JoinPath(paths[0], paths[1:]...)
+	}
+	return new(url.URL{
+		Scheme: s.Scheme(),
+		Host:   net.JoinHostPort(s.Host, strconv.Itoa(s.Port)),
+		Path:   path,
+	}).String()
 }
 
-// LinkPProf returns the pprof URL.
-func (s *Srv) LinkPProf() *url.URL {
-	return &url.URL{Scheme: "http", Host: s.URL(), Path: PathPprof}
-}
-
-// LinkThreads returns the pprof URL.
-func (s *Srv) LinkThreads() *url.URL {
-	return &url.URL{Scheme: "http", Host: s.URL(), Path: PathThreads}
-}
-
-// LinkVars returns the pprof URL.
-func (s *Srv) LinkVars() *url.URL {
-	return &url.URL{Scheme: "http", Host: s.URL(), Path: PathVars}
+func (s *Srv) RegisterStart(key string, call http.HandlerFunc) error {
+	e := s.Register(key, call)
+	if e != nil {
+		return e
+	}
+	return s.Start(key)
 }
 
 // Register registers the service matching the given prefix key.
@@ -150,8 +172,9 @@ func (s *Srv) Register(key string, call http.HandlerFunc) error {
 	}
 	s.list[key] = &service{
 		call: call,
-		log:  s.log,
 	}
+
+	s.ordered = append(s.ordered, key)
 	return nil
 }
 
@@ -168,6 +191,8 @@ func (s *Srv) Unregister(key string) error {
 	}
 
 	delete(s.list, key)
+	idx := slices.Index(s.ordered, key)
+	s.ordered = slices.Delete(s.ordered, idx, idx)
 	return nil
 }
 
@@ -181,18 +206,25 @@ func (s *Srv) Start(key string) error {
 	isListening := s.needListen()
 	svc.started = true
 
-	s.log.Info("web service", key, "started:", fmt.Sprintf("http://%s/%s/", s.URL(), key))
+	if s.logState != nil {
+		s.logState(key, true)
+	}
 
 	if isListening {
 		return nil
 	}
-	s.log.GoAsync("dock: web service", func() {
-		s.srv = &http.Server{Addr: s.URL(), Handler: s}
+
+	go func() {
+		s.srv.Addr = net.JoinHostPort(s.Host, strconv.Itoa(s.Port))
+		s.srv.Handler = s
 		e := s.srv.ListenAndServe()
-		if !errors.Is(e, http.ErrServerClosed) && svc.log.Err(e, "start web server") {
+		if !errors.Is(e, http.ErrServerClosed) && e != nil {
+			if s.errStartFail != nil {
+				s.errStartFail(e)
+			}
 			svc.started = false
 		}
-	})
+	}()
 
 	return nil
 }
@@ -208,63 +240,63 @@ func (s *Srv) Stop(key string) error {
 	}
 
 	svc.started = false
-	s.log.Info("web service", key, "stopped")
+
+	if s.logState != nil {
+		s.logState(key, false)
+	}
 
 	if !s.needListen() {
-		e := s.srv.Shutdown(context.TODO())
-		s.log.Err(e, "stop web server")
-		return e
+		return s.srv.Shutdown(context.Background()) // TODO: ctx
 	}
 	return nil
+}
+
+func (s *Srv) Shutdown(ctx context.Context) error {
+	return s.srv.Shutdown(ctx)
 }
 
 // ServeHTTP forwards the web call to the services matching the url prefix.
 func (s *Srv) ServeHTTP(rw http.ResponseWriter, req *http.Request) {
 	url := req.URL.String()
+	if req.URL.Path == "/favicon.ico" && s.favicon != nil {
+		if s.logActivity != nil {
+			s.logActivity("served", url, req.RemoteAddr, req.UserAgent())
+		}
+		rw.Header().Set("Content-Type", s.icontype)
+		rw.Write(s.favicon)
+		return
+	}
 
 	for prefix, svc := range s.list {
 		if strings.HasPrefix(url, "/"+prefix) {
 			if !svc.started {
-				s.log.Debug("inactive", req.RemoteAddr+" asked "+url+"  UA="+req.UserAgent())
+				if s.logActivity != nil {
+					s.logActivity("inactive", url, req.RemoteAddr, req.UserAgent())
+				}
 				return
 			}
-			svc.log.Debug("served  ", req.RemoteAddr+" asked "+url+"  UA="+req.UserAgent())
+			if s.logActivity != nil {
+				s.logActivity("served", url, req.RemoteAddr, req.UserAgent())
+			}
 			svc.call(rw, req)
 			return
 		}
 	}
-	s.log.Debug("refused ", req.RemoteAddr+" asked "+url+"  UA="+req.UserAgent())
+	if s.logActivity != nil {
+		s.logActivity("refused", url, req.RemoteAddr, req.UserAgent())
+	}
 }
 
 // Active returns the names of active services.
 func (s *Srv) Active() []string {
 	var list []string
-	for name, svc := range s.list {
+	for _, key := range s.ordered {
+		svc := s.list[key]
 		if svc.started {
-			list = append(list, name)
+			list = append(list, key)
 		}
 	}
 	return list
-}
-
-// IsMonitored returns whether monitoring pages are active or not.
-func (s *Srv) IsMonitored() bool {
-	return s.list[PathPprof].started
-}
-
-// SetMonitored sets if monitoring pages are active or not.
-func (s *Srv) SetMonitored(setActive bool) {
-	svc := s.list[PathPprof]
-	if setActive && !svc.started {
-		s.Start(PathPprof)
-		s.Start(PathThreads)
-		s.Start(PathVars)
-
-	} else if !setActive && svc.started {
-		s.Stop(PathPprof)
-		s.Stop(PathThreads)
-		s.Stop(PathVars)
-	}
 }
 
 func (s *Srv) needListen() bool {
